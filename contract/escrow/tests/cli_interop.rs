@@ -6,7 +6,7 @@ use escrow_types::SignedOrder;
 use near_sdk::json_types::U128;
 use near_sdk::serde_json::{self, Value};
 use near_sdk::test_utils::VMContextBuilder;
-use near_sdk::{testing_env, AccountId};
+use near_sdk::{testing_env, AccountId, NearToken};
 
 const FIXTURE: &str = include_str!("fixtures/cli_settle_args.json");
 // public halves of the throw-away test keys used to sign the fixture
@@ -46,9 +46,17 @@ fn settle_accepts_orders_made_by_terra_keys() {
     call_as("base.testnet");
     c.ft_on_transfer(id("bob.testnet"), U128(100_000_000), String::new());
 
-    call_as("alice.testnet");
+    let mut ctx = VMContextBuilder::new();
+    ctx.current_account_id(id("escrow.testnet"));
+    ctx.predecessor_account_id(id("alice.testnet"));
+    ctx.attached_deposit(NearToken::from_yoctonear(1));
+    testing_env!(ctx.build());
     c.register_key(ALICE_PUBLIC_KEY.to_string());
-    call_as("bob.testnet");
+    let mut ctx = VMContextBuilder::new();
+    ctx.current_account_id(id("escrow.testnet"));
+    ctx.predecessor_account_id(id("bob.testnet"));
+    ctx.attached_deposit(NearToken::from_yoctonear(1));
+    testing_env!(ctx.build());
     c.register_key(BOB_PUBLIC_KEY.to_string());
 
     // anyone may settle
