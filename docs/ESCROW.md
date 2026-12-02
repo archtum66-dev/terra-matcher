@@ -37,10 +37,10 @@ Canonical JSON (fields in exactly this order, no whitespace, strings for 128-bit
 | Method | Who | What |
 |---|---|---|
 | `ft_on_transfer(sender_id, amount, msg)` | token contract | credits the sender's free balance of the calling token; returns `"0"` (the amount not used, always zero). A balance never wraps or saturates: if it would exceed `u128::MAX` the call panics with `balance_overflow` and the token refunds the transfer. |
-| `register_key(public_key_hex)` | the trader (predecessor) | sets the trader's order key (32 bytes, 64 hex characters); replaces an earlier key |
+| `register_key(public_key_hex)` | the trader (predecessor), 1 yoctoNEAR attached | sets the trader's order key (32 bytes, 64 hex characters); replaces an earlier key. Needs a full-access key: a function-call key cannot attach the yoctoNEAR |
 | `withdraw(token_id, amount, receiver_id?)` | the trader, 1 yoctoNEAR attached | debits first, then `ft_transfer` (30 Tgas) and a private callback (10 Tgas); if the transfer fails the callback credits the amount back and logs `withdraw_refund`. Attach at least 60 Tgas. |
 | `settle(buy, sell, fill_lots, price_ticks)` | anyone | see section 3 |
-| `cancel_order(order_hash)` | the trader | marks that hash cancelled for the caller |
+| `cancel_order(order_hash)` | the trader, 1 yoctoNEAR attached | marks that hash cancelled for the caller |
 | `balance_of(account_id, token_id)` | view | free balance |
 | `order_state(account_id, order_hash)` | view | `{ filled_lots, cancelled }` |
 | `get_key(account_id)` | view | registered order key or null |

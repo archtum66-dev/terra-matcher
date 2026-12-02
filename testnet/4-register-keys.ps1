@@ -119,9 +119,10 @@ foreach ($t in $traders) {
         $icacls = Join-Path $env:SystemRoot 'System32\icacls.exe'
         & $icacls $keyPath '/inheritance:r' '/grant:r' ($user + ':(R,W)') | Out-Null
     }
+    # register_key needs exactly 1 yoctoNEAR (full-access key), same as withdraw
     $null = Invoke-Near -NearArgs @(
         'contract', 'call-function', 'as-transaction', $state.escrow_account, 'register_key', 'json-args', "{`"public_key_hex`":`"$hex`"}",
-        'prepaid-gas', '30 Tgas', 'attached-deposit', '0 NEAR', 'sign-as', $t.Account,
+        'prepaid-gas', '30 Tgas', 'attached-deposit', '1 yoctoNEAR', 'sign-as', $t.Account,
         'network-config', 'testnet', 'sign-with-keychain', 'send'
     ) -DryRun:$DryRun
     if (-not $DryRun) {
