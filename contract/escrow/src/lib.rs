@@ -80,6 +80,7 @@ impl Escrow {
     }
 
     pub fn register_key(&mut self, public_key_hex: String) {
+        assert_one_yocto();
         let account = env::predecessor_account_id();
         let pk = decode_hex_32(&public_key_hex, true);
         self.keys.insert(account.clone(), pk);
@@ -220,6 +221,7 @@ impl Escrow {
     }
 
     pub fn cancel_order(&mut self, order_hash: String) {
+        assert_one_yocto();
         let account = env::predecessor_account_id();
         let hash = parse_order_hash_hex(&order_hash);
         let key = (account.clone(), hash);
@@ -513,8 +515,17 @@ mod tests {
     }
 
     fn register(contract: &mut Escrow, account: AccountId) {
-        set_predecessor(account);
+        set_predecessor_with_deposit(account, NearToken::from_yoctonear(1));
         contract.register_key(pubkey_hex());
+    }
+
+    // --- Sicherheits-Audit 02.12.2026: register_key/cancel_order erfordern 1 yoctoNEAR ---
+    fn set_predecessor_with_deposit(account: AccountId, deposit: NearToken) {
+        let mut ctx = VMContextBuilder::new();
+        ctx.current_account_id(accounts(0));
+        ctx.predecessor_account_id(account);
+        ctx.attached_deposit(deposit);
+        testing_env!(ctx.build());
     }
 
     fn fund_pair(
@@ -560,7 +571,7 @@ mod tests {
     #[should_panic(expected = "bad_key_length")]
     fn register_key_wrong_length() {
         let mut c = init_contract();
-        set_predecessor(accounts(1));
+        set_predecessor_with_deposit(accounts(1), NearToken::from_yoctonear(1));
         c.register_key("abcd".to_string());
     }
 
@@ -920,7 +931,7 @@ mod tests {
         fund_pair(&mut c, buyer.clone(), seller.clone(), 5000, 5 * LOT);
         let buy_order = base_order(buyer.as_str(), Side::Buy, 100, 5, 1);
         let buy_hash = bytes32_to_hex(&order_hash_for(&buy_order));
-        set_predecessor(buyer.clone());
+        set_predecessor_with_deposit(buyer.clone(), NearToken::from_yoctonear(1));
         c.cancel_order(buy_hash);
         let buy = sign_order(&buy_order, &test_signing_key());
         let sell = sign_order(
@@ -938,7 +949,7 @@ mod tests {
         register(&mut c, buyer.clone());
         let buy_order = base_order(buyer.as_str(), Side::Buy, 100, 5, 1);
         let buy_hash = bytes32_to_hex(&order_hash_for(&buy_order));
-        set_predecessor(seller);
+        set_predecessor_with_deposit(seller, NearToken::from_yoctonear(1));
         c.cancel_order(buy_hash.clone());
         let state = c.order_state(buyer, buy_hash);
         assert!(!state.cancelled);
@@ -1158,5 +1169,29 @@ mod tests {
             c.balance_of(alice, "quote.testnet".parse().expect("id")).0,
             60
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "Requires attached deposit of exactly 1 yoctoNEAR")]
+    fn register_key_requires_one_yocto() {
+        let mut c = init_contract();
+        set_predecessor_with_deposit(accounts(1), NearToken::from_yoctonear(0));
+        c.register_key(pubkey_hex());
+    }
+
+    #[test]
+    #[should_panic(expected = "Requires attached deposit of exactly 1 yoctoNEAR")]
+    fn cancel_order_requires_one_yocto() {
+        let mut c = init_contract();
+        set_predecessor_with_deposit(accounts(1), NearToken::from_yoctonear(0));
+        c.cancel_order("00".repeat(32));
+    }
+
+    #[test]
+    fn register_key_with_one_yocto_ok() {
+        let mut c = init_contract();
+        set_predecessor_with_deposit(accounts(1), NearToken::from_yoctonear(1));
+        c.register_key(pubkey_hex());
+        assert!(c.get_key(accounts(1)).is_some());
     }
 }
