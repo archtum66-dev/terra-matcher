@@ -79,6 +79,7 @@ impl Escrow {
         U128(0)
     }
 
+    #[payable]
     pub fn register_key(&mut self, public_key_hex: String) {
         assert_one_yocto();
         let account = env::predecessor_account_id();
@@ -220,6 +221,7 @@ impl Escrow {
         });
     }
 
+    #[payable]
     pub fn cancel_order(&mut self, order_hash: String) {
         assert_one_yocto();
         let account = env::predecessor_account_id();
@@ -1193,5 +1195,55 @@ mod tests {
         set_predecessor_with_deposit(accounts(1), NearToken::from_yoctonear(1));
         c.register_key(pubkey_hex());
         assert!(c.get_key(accounts(1)).is_some());
+    }
+
+    // --- Audit 02.12.2026: Methoden mit assert_one_yocto muessen #[payable] sein ---
+    // Der wasm-Wrapper einer nicht-payable Methode lehnt jedes Deposit ab; ein Unit-Test mit
+    // testing_env! sieht das nicht. Darum prueft dieser Waechter die Attribute im Quelltext.
+    fn attrs_above(fn_name: &str) -> String {
+        let src = include_str!("lib.rs");
+        let needle = format!("pub fn {}(", fn_name);
+        let lines: Vec<&str> = src.lines().collect();
+        let idx = lines
+            .iter()
+            .position(|l| l.trim_start().starts_with(&needle))
+            .unwrap_or_else(|| panic!("method {} not found in lib.rs", fn_name));
+        let mut out = String::new();
+        let mut i = idx;
+        while i > 0 {
+            let prev = lines[i - 1].trim();
+            if prev.starts_with("#[") || prev.starts_with("//") {
+                out.push_str(prev);
+                out.push('\n');
+                i -= 1;
+            } else {
+                break;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn register_key_is_payable() {
+        assert!(
+            attrs_above("register_key").contains("#[payable]"),
+            "register_key calls assert_one_yocto and so needs #[payable]; a non-payable method rejects any deposit"
+        );
+    }
+
+    #[test]
+    fn cancel_order_is_payable() {
+        assert!(
+            attrs_above("cancel_order").contains("#[payable]"),
+            "cancel_order calls assert_one_yocto and so needs #[payable]; a non-payable method rejects any deposit"
+        );
+    }
+
+    #[test]
+    fn withdraw_is_payable() {
+        assert!(
+            attrs_above("withdraw").contains("#[payable]"),
+            "withdraw needs #[payable]"
+        );
     }
 }
