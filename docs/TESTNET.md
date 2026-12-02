@@ -58,10 +58,10 @@ near contract call-function as-transaction <ESCROW_ACCOUNT> new json-args '{}' p
 
 ## 4. Register order keys
 
-Each trader registers a 32-byte ed25519 public key (64 hex characters). Do call `register_key`, see `docs/ESCROW.md` section 2.
+Each trader registers a 32-byte ed25519 public key (64 hex characters). Do attach **1 yoctoNEAR** and call `register_key`, see `docs/ESCROW.md` section 2. The contract requires exactly 1 yoctoNEAR, so sign with a full-access key (a function-call key cannot attach a deposit).
 
 ```bash
-near contract call-function as-transaction <ESCROW_ACCOUNT> register_key json-args '{"public_key_hex":"<64_HEX_CHARS>"}' prepaid-gas '30 Tgas' attached-deposit '0 NEAR' sign-as <ALICE> network-config testnet sign-with-keychain send
+near contract call-function as-transaction <ESCROW_ACCOUNT> register_key json-args '{"public_key_hex":"<64_HEX_CHARS>"}' prepaid-gas '30 Tgas' attached-deposit '1 yoctoNEAR' sign-as <ALICE> network-config testnet sign-with-keychain send
 ```
 
 ## 5. Deposit (NEP-141)
